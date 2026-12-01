@@ -666,40 +666,18 @@
         "command": "-workbench.action.moveEditorToPreviousGroup"
     },
     // ---------------------------------------------------------------------
-    // Open Gerrit (sos-review) in VS Code's integrated Simple Browser.
+    // Open Gerrit (sos-review) in the browser.
     // ---------------------------------------------------------------------
-    // shift+alt+i: current file (+ selected lines) on the remote.
-    // shift+alt+r: current line's commit on the remote.
-    // ctrl+shift+alt+g: the sos Gerrit dashboard.
-    //
-    // Why it's built this way:
-    // - gitlens.openFileOnRemote / openCommitOnRemote always go through
-    //   VS Code's "open external" path, i.e. the system browser. The
-    //   workbench.externalUriOpeners setting can't redirect them because the
-    //   Simple Browser only accepts localhost URLs as an external opener.
-    // - So instead: GitLens copies the URL to the clipboard, then
-    //   sos.openClipboardInSimpleBrowser (a tiny personal extension, source in
-    //   vscode-extensions/open-clipboard-in-simple-browser/ in the dotfiles
-    //   repo) opens the clipboard URL via simpleBrowser.show. Side effect: the
-    //   URL is left on the clipboard.
-    // - When using Remote-SSH, keybindings are read from the *client*
-    //   machine's keybindings.json, while the extension must be installed on
-    //   the remote (next to GitLens). See the extension's README.
+    // shift+alt+i: current file (+ selected lines) on the remote (external browser).
+    // shift+alt+r: current line's commit on the remote (external browser).
+    // ctrl+shift+alt+g: the sos Gerrit dashboard (integrated Simple Browser).
     {
         "key": "shift+alt+i",
-        "command": "runCommands",
-        "args": { "commands": [
-            "gitlens.copyRemoteFileUrlToClipboard",
-            "sos.openClipboardInSimpleBrowser"
-        ] }
+        "command": "gitlens.openFileOnRemote"
     },
     {
         "key": "shift+alt+r",
-        "command": "runCommands",
-        "args": { "commands": [
-            "gitlens.copyRemoteCommitUrl",
-            "sos.openClipboardInSimpleBrowser"
-        ] }
+        "command": "gitlens.openCommitOnRemote"
     },
     {
         "key": "ctrl+shift+alt+g",
