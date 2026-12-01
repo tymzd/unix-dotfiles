@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+#
+# Best-effort rebase of every local branch onto the latest origin/main, i.e.
+# roughly `git pull origin main --rebase` on each branch.
+#
+# Usage: git syncall [remote] [branch]    (defaults: origin main)
+#
+# - Fetches <remote>/<branch> once, then rebases each branch onto it.
+# - Branches that aren't checked out anywhere are rebased in a throwaway
+#   worktree, so your current checkout is never touched for them.
+# - Branches checked out in a worktree (including the current one) are rebased
+#   in place, but only if that worktree has no uncommitted changes to tracked
+#   files and no rebase/merge already in progress; otherwise they're skipped.
+# - If a rebase hits conflicts it's aborted and the branch is left exactly as
+#   it was.
+
+set -uo pipefail
+
+REMOTE=${1:-origin}
+BRANCH=${2:-main}
+UPSTREAM="refs/remotes/$REMOTE/$BRANCH"
+
+GREEN=$'\033[32m'; YELLOW=$'\033[33m'; RED=$'\033[31m'; DIM=$'\033[2m'; RESET=$'\033[0m'
+
+git rev-parse --git-dir >/dev/null || exit 1
+
+echo "${DIM}Fetching $REMOTE $BRANCH...${RESET}"
+git fetch -q "$REMOTE" "+$BRANCH:$UPSTREAM" ||
+    { echo "${RED}failed to fetch $REMOTE $BRANCH${RESET}" >&2; exit 1; }
+target=$(git rev-parse "$UPSTREAM")
+
+# branch -> worktree path, for every branch checked out somewhere.
+declare -A wt_of
+while read -r key val; do
+    case "$key" in
+    worktree) path=$val ;;
+    branch) wt_of[${val#refs/heads/}]=$path ;;
+    esac
+done < <(git worktree list --porcelain)
+
+tmp_root=
+tmp_wt=
+cleanup() {
+    if [ -n "$tmp_wt" ]; then
+        git worktree remove --force "$tmp_wt" 2>/dev/null
+        git worktree prune
+    fi
+    [ -n "$tmp_root" ] && rm -rf "$tmp_root"
+}
+trap cleanup EXIT
+
+# Creates the throwaway worktree on first use.
+scratch_worktree() {
+    if [ -z "$tmp_wt" ]; then
+        tmp_root=$(mktemp -d)
+        tmp_wt=$tmp_root/wt
+        git worktree add -q --detach "$tmp_wt" "$target" || { tmp_wt=; return 1; }
+    fi
+}
+
+busy() { # busy <worktree>: is a rebase/merge/cherry-pick in progress there?
+    local p
+    for p in rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do
+        [ -e "$(git -C "$1" rev-parse --path-format=absolute --git-path "$p")" ] && return 0
+    done
+    return 1
+}
+
+updated=(); current=(); skipped=(); failed=()
+
+while read -r b; do
+    sha=$(git rev-parse "refs/heads/$b")
+    if git merge-base --is-ancestor "$target" "$sha"; then
+        current+=("$b")
+        continue
+    fi
+
+    if [ -n "${wt_of[$b]:-}" ]; then
+        dir=${wt_of[$b]}
+        if busy "$dir"; then
+            skipped+=("$b (rebase/merge in progress in $dir)")
+            continue
+        fi
+        if [ -n "$(git -C "$dir" status --porcelain --untracked-files=no)" ]; then
+            skipped+=("$b (uncommitted changes in $dir)")
+            continue
+        fi
+    else
+        scratch_worktree || { failed+=("$b (couldn't create temp worktree)"); continue; }
+        dir=$tmp_wt
+        if ! git -C "$dir" switch -q "$b" 2>/dev/null; then
+            failed+=("$b (couldn't check out)")
+            continue
+        fi
+    fi
+
+    if git -C "$dir" rebase -q "$target" >/dev/null 2>&1; then
+        updated+=("$b")
+    else
+        git -C "$dir" rebase --abort >/dev/null 2>&1
+        failed+=("$b (conflicts, left untouched)")
+    fi
+
+    # Release the branch so it isn't held by the temp worktree.
+    [ "$dir" = "$tmp_wt" ] && git -C "$dir" switch -q --detach "$target" 2>/dev/null
+done < <(git for-each-ref --format='%(refname:short)' refs/heads)
+
+for b in "${updated[@]}"; do echo "${GREEN}✓ rebased${RESET}     $b"; done
+for b in "${current[@]}"; do echo "${DIM}= up to date  $b${RESET}"; done
+for b in "${skipped[@]}"; do echo "${YELLOW}- skipped${RESET}     $b"; done
+for b in "${failed[@]}"; do echo "${RED}✗ failed${RESET}      $b"; done
+echo "${#updated[@]} rebased, ${#current[@]} up to date, ${#skipped[@]} skipped, ${#failed[@]} failed" \
+     "(onto $REMOTE/$BRANCH $(git rev-parse --short "$target"))"
+exit 0
