@@ -6,8 +6,6 @@
 #        git lg [N] --all [args...]     every local branch with its last N
 #                                       (default 5) commits not on main
 #
-# Each line is prefixed with ~i so you can refer to the commit as HEAD~i
-# (or <branch>~i in --all mode).
 # When the output would overflow the terminal, it is slimmed down in order:
 #   1. drop the author
 #   2. truncate the commit message
@@ -68,27 +66,25 @@ AWK=$(command -v gawk || command -v awk)
 
 # Formats records into width-aware, coloured lines.
 #
-# Input records are FORMAT lines, optionally prefixed with an explicit
-# "<index>\x1f" (otherwise records are numbered 0, 1, 2...). Any other line
-# (branch headers, -p/--stat output) is passed through unchanged and doesn't
-# count towards the width calculation.
+# Input records are FORMAT lines. Any other line (branch headers, -p/--stat
+# output) is passed through unchanged and doesn't count towards the width
+# calculation.
 # Optional $1: minimum slimming level (1 = never show the author).
+# Optional $2: indent for each commit line.
 render() {
-    "$AWK" -F '\x1f' -v cols="$cols" -v min_lvl="${1:-0}" -v gerrit="$gerrit" '
+    "$AWK" -F '\x1f' -v cols="$cols" -v min_lvl="${1:-0}" -v indent="${2:-}" -v gerrit="$gerrit" '
         BEGIN {
             MIN_MSG = 20   # shortest message we accept before dropping the date
             Y = "\033[33m"; G = "\033[32m"; B = "\033[1;34m"; R = "\033[31m"; N = "\033[0m"
         }
 
-        NF != 5 && NF != 6 { raw[NR] = 1; line[NR] = $0; next }
+        NF != 5 { raw[NR] = 1; line[NR] = $0; next }
 
         {
-            idx = (NF == 6) ? $1 : i++
-            o = NF - 5
-            split($(o+1), hc, "\x1e"); split(hc[2], cid, " ")
-            hash[NR] = hc[1]; change[NR] = cid[1]; date[NR] = $(o+2); author[NR] = $(o+3); subj[NR] = $(o+5)
-            deco[NR] = ($(o+4) == "") ? "" : " (" $(o+4) ")"
-            prefix[NR] = "  ~" idx " "
+            split($1, hc, "\x1e"); split(hc[2], cid, " ")
+            hash[NR] = hc[1]; change[NR] = cid[1]; date[NR] = $2; author[NR] = $3; subj[NR] = $5
+            deco[NR] = ($4 == "") ? "" : " (" $4 ")"
+            prefix[NR] = indent
         }
 
         # Visible width of everything except the message, for a given level.
@@ -127,15 +123,12 @@ render() {
                     if (length(s) > avail) s = substr(s, 1, avail - 1) "…"
                 }
 
-                # Lines with a Gerrit change link to it, with the hash underlined.
-                linked = (gerrit != "" && change[n] != "")
-                U = linked ? "\033[4m" : ""
-
-                out = prefix[n] Y U hash[n] N
+                out = prefix[n] Y hash[n] N
                 if (lvl < 3) out = out " " G date[n] N
                 if (lvl < 1) out = out " " B "<" author[n] ">" N
                 out = out R deco[n] N " " s
-                if (linked)
+                # Make the whole line a link to the Gerrit change.
+                if (gerrit != "" && change[n] != "")
                     out = "\033]8;;" gerrit "/q/" change[n] "\033\\" out "\033]8;;\033\\"
                 print out
             }
@@ -212,17 +205,15 @@ ago() {
             echo "${BOLD}${b}${RESET}${when}"
         fi
 
-        # List everything not on main (so ~i matches <branch>~i), then keep
-        # only my commits, up to per_branch of them.
+        # Keep only my commits not on main, up to per_branch of them.
         out=$(
             git log --date=short --pretty=tformat:"%ae${US}${FORMAT}" -n 500 \
                 "$b" --not "${bases[@]}" "${args[@]}" |
             "$AWK" -F '\x1f' -v me="$me" -v max="$per_branch" '
                 {
-                    i = NR - 1
                     if (tolower($1) != tolower(me)) next
                     sub(/^[^\x1f]*\x1f/, "")
-                    print i "\x1f" $0
+                    print
                     if (++shown >= max) exit
                 }'
         )
@@ -232,4 +223,4 @@ ago() {
             echo "  ${DIM}(no unmerged commits of yours)${RESET}"
         fi
     done
-} | render 1  # every commit is mine, so the author column is redundant
+} | render 1 "  "  # every commit is mine, so the author column is redundant
