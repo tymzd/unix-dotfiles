@@ -23,7 +23,9 @@
 #   - The main branch itself is skipped unless it's the current branch.
 
 US=$'\x1f'
-FORMAT="%h${US}%ad${US}%an${US}%D${US}%s"
+# The hash field also carries the Change-Id trailer (if any) after a \x1e, so
+# the hash can link to its Gerrit change.
+FORMAT="%h%x1e%(trailers:key=Change-Id,valueonly,separator=%x20)${US}%ad${US}%an${US}%D${US}%s"
 
 num_lines=
 case "$1" in
@@ -43,6 +45,24 @@ if [ -t 1 ]; then
     cols=$(tput cols 2>/dev/null || echo 0)
 fi
 
+# Gerrit base URL for hyperlinking commits (OSC 8), only when writing to a
+# terminal. Override with `git config lg.gerritUrl https://foo-review.googlesource.com`.
+gerrit=
+if [ -t 1 ]; then
+    gerrit=$(git config lg.gerritUrl)
+    if [ -z "$gerrit" ]; then
+        url=$(git remote get-url origin 2>/dev/null)
+        host=${url#*://}; host=${host#*@}; host=${host%%/*}
+        case $url in
+            sso://* | rpc://* | *.googlesource.com/* | *.git.corp.google.com/*)
+                host=${host%.googlesource.com}
+                host=${host%.git.corp.google.com}
+                host=${host%-review}
+                gerrit="https://${host}-review.googlesource.com" ;;
+        esac
+    fi
+fi
+
 # gawk counts UTF-8 characters correctly (for emoji/CJK in messages etc.).
 AWK=$(command -v gawk || command -v awk)
 
@@ -54,7 +74,7 @@ AWK=$(command -v gawk || command -v awk)
 # count towards the width calculation.
 # Optional $1: minimum slimming level (1 = never show the author).
 render() {
-    "$AWK" -F '\x1f' -v cols="$cols" -v min_lvl="${1:-0}" '
+    "$AWK" -F '\x1f' -v cols="$cols" -v min_lvl="${1:-0}" -v gerrit="$gerrit" '
         BEGIN {
             MIN_MSG = 20   # shortest message we accept before dropping the date
             Y = "\033[33m"; G = "\033[32m"; B = "\033[1;34m"; R = "\033[31m"; N = "\033[0m"
@@ -65,7 +85,8 @@ render() {
         {
             idx = (NF == 6) ? $1 : i++
             o = NF - 5
-            hash[NR] = $(o+1); date[NR] = $(o+2); author[NR] = $(o+3); subj[NR] = $(o+5)
+            split($(o+1), hc, "\x1e"); split(hc[2], cid, " ")
+            hash[NR] = hc[1]; change[NR] = cid[1]; date[NR] = $(o+2); author[NR] = $(o+3); subj[NR] = $(o+5)
             deco[NR] = ($(o+4) == "") ? "" : " (" $(o+4) ")"
             prefix[NR] = "  ~" idx " "
         }
@@ -106,10 +127,16 @@ render() {
                     if (length(s) > avail) s = substr(s, 1, avail - 1) "…"
                 }
 
-                out = prefix[n] Y hash[n] N
+                # Lines with a Gerrit change link to it, with the hash underlined.
+                linked = (gerrit != "" && change[n] != "")
+                U = linked ? "\033[4m" : ""
+
+                out = prefix[n] Y U hash[n] N
                 if (lvl < 3) out = out " " G date[n] N
                 if (lvl < 1) out = out " " B "<" author[n] ">" N
                 out = out R deco[n] N " " s
+                if (linked)
+                    out = "\033]8;;" gerrit "/q/" change[n] "\033\\" out "\033]8;;\033\\"
                 print out
             }
         }
