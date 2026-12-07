@@ -81,6 +81,10 @@ vim.keymap.set("i", "<C-v>", "<C-r>+", { noremap = true, desc = "Paste from syst
 -- Quick yank to system clipboard
 vim.keymap.set("v", "Y", '"+y', { noremap = true, desc = "Yank to system clipboard" })
 
+-- H / L: jump to first non-blank char / end of line (normal, visual, operator)
+vim.keymap.set({ "n", "x", "o" }, "H", "^", { desc = "First non-blank char" })
+vim.keymap.set({ "n", "x", "o" }, "L", "$", { desc = "End of line" })
+
 -- <leader>a: multi-cursor on every match of the word under cursor / selection
 -- (vim-visual-multi; mirrors VSCodeVim's <leader>a). Then c to change all.
 vim.keymap.set("n", "<leader>a", "<Plug>(VM-Select-All)", { desc = "Select all matches" })
@@ -143,6 +147,8 @@ end, { desc = "Open bottom terminal" })
 -- ║ 5. THEMES & VISUALS                                                          ║
 -- ╚══════════════════════════════════════════════════════════════════════════════╝
 vim.opt.termguicolors = true
+-- Set explicitly since NVIM_NOTTYFAST=1 (in ~/.zshrc) disables auto-detection.
+vim.o.background = "dark"
 vim.opt.colorcolumn = "80"
 
 -- Default Colorscheme

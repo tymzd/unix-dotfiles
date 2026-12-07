@@ -32,6 +32,10 @@ inoremap <C-v> <C-r>+
 " Quick yank to system clipboard
 vnoremap Y "+y
 
+" H / L: jump to first non-blank char / end of line (normal, visual, operator)
+noremap H ^
+noremap L $
+
 
 " ╔══════════════════════════════════════════════════════════════════════════════╗
 " ║ 3. TERMINAL & CURSOR FIXES                                                 ║
