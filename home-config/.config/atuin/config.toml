@@ -166,6 +166,12 @@
 ## This applies for new installs. Old installs will keep the old behaviour unless configured otherwise.
 enter_accept = true
 
+# Local-only: never sync history to a server, no update pings.
+auto_sync = false
+update_check = false
+# Ctrl-R filter cycle includes "workspace" (current git repo).
+workspaces = true
+
 ## Defaults to false. If enabled, when triggered after &&, || or |, Atuin will complete commands to chain rather than replace the current line.
 # command_chaining = false
 
