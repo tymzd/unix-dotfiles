@@ -26,6 +26,8 @@ home-config/.zshrc.local
 
 # General
 home-config/.config/mimeapps.list
+# pavucontrol rewrites this on every close (window size etc.)
+home-config/.config/pavucontrol.ini
 .DS_Store
 *.tmp
 home-config/.config/obsidian/
