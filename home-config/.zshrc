@@ -21,6 +21,25 @@ export PNPM_HOME="${HOME}/.local/share/pnpm"
 # ║ 2. OH MY ZSH CONFIGURATION                                                 ║
 # ╚══════════════════════════════════════════════════════════════════════════════╝
 # ╭─ Instant Prompt
+# p10k keeps a single instant-prompt cache in ~/.cache, and shells that differ
+# from a plain Kitty/Alacritty shell (tmux, login shells, Jetski/VS Code
+# terminals, `zsh -i -c ...` env probes) delete it. The next terminal then has
+# no instant prompt and shows a blank screen until .zshrc finishes (~1-2s).
+# Give those shells their own cache dirs so they can't wipe the main one.
+# XDG_CACHE_HOME is only overridden while p10k loads; restored after OMZ below.
+_p10k_ctx=()
+[[ -o login ]]                 && _p10k_ctx+=login
+[[ -n $TMUX ]]                 && _p10k_ctx+=tmux
+[[ $TERM_PROGRAM == vscode ]]  && _p10k_ctx+=vscode
+[[ -n $ZSH_EXECUTION_STRING ]] && _p10k_ctx+=cmd
+if (( $#_p10k_ctx )); then
+  (( ${+XDG_CACHE_HOME} )) && _p10k_saved_xdg=$XDG_CACHE_HOME
+  export XDG_CACHE_HOME="$HOME/.cache/p10k-${(j:-:)_p10k_ctx}"
+  [[ -d $XDG_CACHE_HOME ]] || mkdir -p "$XDG_CACHE_HOME"
+fi
+# Keep gitstatus using the shared binary download in every context.
+export GITSTATUS_CACHE_DIR="$HOME/.cache/gitstatus"
+
 if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
   source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
 fi
@@ -51,6 +70,12 @@ fi
 [[ -f "${ZSH}/oh-my-zsh.sh" ]] && source "${ZSH}/oh-my-zsh.sh"
 unalias compinit 2>/dev/null
 
+# Undo the p10k cache override from the Instant Prompt section.
+if (( $#_p10k_ctx )); then
+  if (( ${+_p10k_saved_xdg} )); then export XDG_CACHE_HOME=$_p10k_saved_xdg; else unset XDG_CACHE_HOME; fi
+fi
+unset _p10k_ctx _p10k_saved_xdg
+
 # ╔══════════════════════════════════════════════════════════════════════════════╗
 # ║ 3. SHELL TOOLS (FZF, Zoxide, Atuin)                                        ║
 # ╚══════════════════════════════════════════════════════════════════════════════╝
@@ -75,7 +100,6 @@ fi
 # ╭─ Atuin
 if command -v atuin >/dev/null; then
     eval "$(atuin init zsh --disable-up-arrow)"
-    bindkey '^h' _atuin_search_widget
 fi
 
 # ╭─ Theme Config
@@ -149,6 +173,13 @@ function apply_prod {
 # ╚══════════════════════════════════════════════════════════════════════════════╝
 bindkey -v
 bindkey '^R' history-incremental-search-backward
+# zsh-vi-mode resets keymaps on init, so rebind Ctrl-R to Atuin afterwards.
+if (( $+widgets[_atuin_search_widget] )); then
+    zvm_after_init_commands+=(
+        'bindkey -M viins "^R" _atuin_search_widget'
+        'bindkey -M vicmd "^R" _atuin_search_widget'
+    )
+fi
 
 # ╭─ Cursor Shaping Logic
 function zle-keymap-select () {
@@ -333,7 +364,7 @@ alias vi='nvim'
 alias zshconf='$EDITOR ~/.zshrc'
 alias vimconf='$EDITOR ~/.config/nvim/init.lua'
 alias nvimconf='$EDITOR ~/.config/nvim/init.lua'
-alias fix="eval $(ssh-agent -s)"
+alias fix='eval $(ssh-agent -s)'
 
 # ╭─ System Management
 alias syncdotfiles='stow --target=$HOME --adopt --dir ~/unix-dotfiles home-config && ~/Scripts/detect_env.sh'
@@ -384,3 +415,6 @@ export NVM_DIR="$HOME/.nvm"
 
 # Added by Antigravity CLI installer
 export PATH="/home/tym/.local/bin:$PATH"
+
+# Skip nvim startup terminal queries (avoids E1568 warning in tmux).
+export NVIM_NOTTYFAST=1
