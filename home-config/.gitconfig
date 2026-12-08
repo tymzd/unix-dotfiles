@@ -72,6 +72,7 @@
 	cp = cherry-pick
 	# syncall: see ~/Scripts/git-syncall (rebase every local branch onto origin/main)
 	# lg: see ~/Scripts/git-lg (terminal-width aware)
+	# review [commit]: see ~/Scripts/git-review (one-shot Jetski pre-review)
 	fh = log --follow --format='%C(yellow)%h%Creset %C(green)%ad%Creset %C(blue)%an%Creset  %s' --date=short --
 	wt = worktree
 	# grab <change>/<patchset> [branch]: fetch a Gerrit change from sso://sos/sos into a new branch (default: change-<change>)

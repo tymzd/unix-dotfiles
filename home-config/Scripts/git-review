@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+#
+# One-shot Jetski pre-review of a commit, to catch anything that should be
+# fixed before sending it to a human reviewer.
+#
+# Usage: git review [<commit>] [extra instructions...]   (default: HEAD)
+#
+# Prints a terse list of issues plus a command to continue the conversation.
+
+set -euo pipefail
+
+rev="${1:-HEAD}"
+shift || true
+sha=$(git rev-parse --verify --quiet "${rev}^{commit}") || {
+    echo "git review: not a commit: $rev" >&2
+    exit 1
+}
+short=$(git rev-parse --short "$sha")
+
+read -r -d '' prompt <<EOF || true
+You are pre-reviewing a commit before it is sent to a human code reviewer.
+Repo: $(git rev-parse --show-toplevel)
+Commit: $sha (the full diff is below; read surrounding files in the repo for
+context if needed, but do NOT modify any files).
+
+Point out everything that should be fixed before sending it for review:
+bugs, logic errors, missed edge cases, broken/missing tests, leftover debug
+code or TODOs, typos, unclear naming, inconsistencies with surrounding code,
+and a bad or misleading commit message. Skip nitpicks a reviewer wouldn't care about.
+
+Output format (be extremely concise, no preamble, no praise, no summary):
+- One bullet per issue: \`path:line\` - problem -> fix. Most severe first.
+- If there is nothing worth fixing, reply exactly: LGTM
+${*:+
+Extra instructions: $*}
+
+$(git show --stat --patch --format=fuller "$sha")
+EOF
+
+echo "Reviewing $short..." >&2
+out=$(jetski -p "$prompt" --output-format json)
+
+jq -r '.response' <<<"$out"
+id=$(jq -r '.conversation_id // empty' <<<"$out")
+[ -n "$id" ] && printf '\n\033[2mContinue: jetski -r %s\033[0m\n' "$id"
+exit 0
