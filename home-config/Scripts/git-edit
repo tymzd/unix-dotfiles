@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+#
+# Starts an interactive rebase that stops at <commit>, ready to amend it.
+#
+# Usage: git edit <commit|message-substring> [branch]
+#
+# If the first arg isn't a commit, it's treated as a case-insensitive substring
+# of a commit message (like `git h`): searched in [branch] if given, else HEAD,
+# then all local branches. It must match exactly one commit.
+#
+# If <commit> isn't in the current branch's history, first checks out the
+# local branch that contains it. If several branches contain it, pass the one
+# you want as [branch].
+#
+# Afterwards: make changes, then `git can && git rc`.
+
+set -euo pipefail
+
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+	echo "usage: git edit <commit|message-substring> [branch]" >&2
+	exit 1
+fi
+
+# Prints the unique commit whose message contains $1 within the given revs.
+# Returns 1 if none match, 2 (after listing them) if several do.
+find_by_message() {
+	local pattern=$1
+	shift
+	local matches
+	mapfile -t matches < <(git log --format='%h %s' -F -i --grep="$pattern" "$@")
+	case ${#matches[@]} in
+		0) return 1 ;;
+		1) git rev-parse "${matches[0]%% *}" ;;
+		*)
+			echo "git edit: ${#matches[@]} commits match '$pattern':" >&2
+			printf '  %s\n' "${matches[@]}" >&2
+			return 2
+			;;
+	esac
+}
+
+if ! sha=$(git rev-parse --verify --quiet "$1^{commit}"); then
+	if [ $# -eq 2 ]; then
+		revs=("refs/heads/$2")
+	else
+		revs=(HEAD)
+	fi
+	rc=0
+	sha=$(find_by_message "$1" "${revs[@]}") || rc=$?
+	if [ $rc -eq 1 ] && [ $# -eq 1 ]; then
+		rc=0
+		sha=$(find_by_message "$1" --branches) || rc=$?
+	fi
+	case $rc in
+		0) ;;
+		1)
+			echo "git edit: '$1' is not a commit and no commit message matches it" >&2
+			exit 1
+			;;
+		*) exit 1 ;;
+	esac
+fi
+
+if [ $# -eq 2 ]; then
+	branch=$2
+	if ! git merge-base --is-ancestor "$sha" "refs/heads/$branch" 2>/dev/null; then
+		echo "git edit: branch '$branch' doesn't contain $1" >&2
+		exit 1
+	fi
+	git checkout --quiet "$branch"
+elif ! git merge-base --is-ancestor "$sha" HEAD; then
+	mapfile -t branches < <(git branch --contains "$sha" --format='%(refname:short)')
+	case ${#branches[@]} in
+		0)
+			echo "git edit: no local branch contains $1" >&2
+			exit 1
+			;;
+		1)
+			git checkout --quiet "${branches[0]}"
+			;;
+		*)
+			echo "git edit: several branches contain $1; pick one with 'git edit $1 <branch>':" >&2
+			printf '  %s\n' "${branches[@]}" >&2
+			exit 1
+			;;
+	esac
+fi
+
+if ! git rev-parse --verify --quiet "$sha~1" >/dev/null; then
+	echo "git edit: $1 is a root commit; use 'git rebase -i --root' instead" >&2
+	exit 1
+fi
+
+short=$(git rev-parse --short "$sha")
+GIT_SEQUENCE_EDITOR="sed -i 's/^pick $short /edit $short /'" \
+	git rebase -i --autostash "$short~1"

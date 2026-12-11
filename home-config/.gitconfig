@@ -69,6 +69,9 @@
 	ri = "!f() { git rebase --interactive HEAD~${1:-5}; }; f"
 	rc = rebase --continue
 	ra = rebase --abort
+	# edit <commit|message-substring> [branch]: see ~/Scripts/git-edit (checkout the commit's branch, rebase stopped at it)
+	# h <substring>: short hash of the unique commit on HEAD whose message contains <substring> (case-insensitive)
+	h = "!f() { m=$(git log --format='%h %s' -F -i --grep=\"$1\"); n=$(printf '%s' \"$m\" | grep -c .); if [ \"$n\" -eq 1 ]; then echo \"${m%% *}\"; elif [ \"$n\" -eq 0 ]; then echo \"h: no commit matches '$1'\" >&2; return 1; else echo \"h: $n commits match '$1':\" >&2; echo \"$m\" >&2; return 1; fi; }; f"
 	cp = cherry-pick
 	# syncall: see ~/Scripts/git-syncall (rebase every local branch onto origin/main)
 	# lg: see ~/Scripts/git-lg (terminal-width aware)
