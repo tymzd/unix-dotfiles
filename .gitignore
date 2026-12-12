@@ -23,6 +23,7 @@ home-config/.config/systemd/user/pipewire-session-manager.service
 # Machine Specific Overrides (Personal/Local)
 home-config/.config/i3/config.local
 home-config/.zshrc.local
+home-config/.config/gtk-3.0/bookmarks
 
 # General
 home-config/.config/mimeapps.list
