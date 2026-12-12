@@ -196,13 +196,34 @@ hl.bind(mainMod .. " + V",         hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + F",         hl.dsp.window.fullscreen(1))
 hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.fullscreen(0))
 hl.bind(mainMod .. " + SHIFT + O", hl.dsp.exec_cmd("hyprlock"))
+-- Move window into/create group, or reorder tabs when already in a group
+local function group_move_or_reorder(dir)
+    return function()
+        local win = hl.get_active_window()
+        local group = win and win.group
+        if group and group.size > 1 and (dir == "left" or dir == "right") then
+            local members = group.members
+            local is_first = members and members[1] and members[1].address == win.address
+            local is_last  = members and members[#members] and members[#members].address == win.address
+            if dir == "left" and not is_first then
+                hl.dispatch(hl.dsp.group.move_window({ forward = false }))
+                return
+            elseif dir == "right" and not is_last then
+                hl.dispatch(hl.dsp.group.move_window({ forward = true }))
+                return
+            end
+        end
+        hl.dispatch(hl.dsp.window.move({ into_or_create_group = dir }))
+    end
+end
+
 hl.bind(mainMod .. " + W",         hl.dsp.group.toggle())
-hl.bind(mainMod .. " + SHIFT + W", hl.dsp.group.move_window("out"))
+hl.bind(mainMod .. " + SHIFT + W", hl.dsp.window.move({ out_of_group = true }))
 hl.bind(mainMod .. " + Tab",       hl.dsp.group.next())
-hl.bind(mainMod .. " + CTRL + H",  hl.dsp.group.move_window("l"))
-hl.bind(mainMod .. " + CTRL + L",  hl.dsp.group.move_window("r"))
-hl.bind(mainMod .. " + CTRL + K",  hl.dsp.group.move_window("u"))
-hl.bind(mainMod .. " + CTRL + J",  hl.dsp.group.move_window("d"))
+hl.bind(mainMod .. " + ALT + H",   group_move_or_reorder("left"))
+hl.bind(mainMod .. " + ALT + L",   group_move_or_reorder("right"))
+hl.bind(mainMod .. " + ALT + K",   group_move_or_reorder("up"))
+hl.bind(mainMod .. " + ALT + J",   group_move_or_reorder("down"))
 
 -- App Launchers
 hl.bind(mainMod .. " + D",         hl.dsp.exec_cmd("rofi -show drun -show-icons"))
