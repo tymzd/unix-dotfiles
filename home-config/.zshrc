@@ -367,7 +367,18 @@ alias nvimconf='$EDITOR ~/.config/nvim/init.lua'
 alias fix='eval $(ssh-agent -s)'
 
 # ╭─ System Management
-alias syncdotfiles='stow --target=$HOME --adopt --dir ~/unix-dotfiles home-config && ~/Scripts/detect_env.sh'
+# (`function syncdotfiles` + `unalias` so re-sourcing an existing shell replaces
+#  any previously defined alias.)
+(( $+aliases[syncdotfiles] )) && unalias syncdotfiles
+function syncdotfiles {
+    local stow_args=(--target="$HOME" --dir ~/unix-dotfiles)
+    # Rclone FUSE mounts (e.g. Google Drive) don't support symlinks; skip
+    # stowing second-brain there so stow doesn't fail with Input/output error.
+    if [[ "$(findmnt -no FSTYPE --target "$HOME/second-brain" 2>/dev/null)" == fuse.rclone ]]; then
+        stow_args+=(--ignore='^second-brain$')
+    fi
+    stow "${stow_args[@]}" "$@" home-config && ~/Scripts/detect_env.sh
+}
 
 # ╭─ Git
 alias s="git status"

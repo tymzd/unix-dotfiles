@@ -24,21 +24,25 @@ cd unix-dotfiles
 
 # Running this will 'push' all config in this tree to the $HOME directory.
 stow --target=$HOME --dir . home-config
-stow --target=$HOME --adopt --dir . home-config   # Forcefully overwrite all local configs with the ones from this repo.
+
+# If existing local files conflict, --adopt moves them *into* this repo
+# (overwriting the repo's versions) and replaces them with symlinks.
+# To forcefully overwrite local configs with this repo's versions (from a clean
+# git working tree), adopt first and then restore:
+stow --target=$HOME --adopt --dir . home-config && git restore .
 
 # Or more simply:
 cd home-config && stow .
 
 # Running this will 'push' all config in this tree to the root directory.
-# WARNING: If you run this with --adopt, then it will overwrite existing files.
+# WARNING: --adopt moves existing files from / into this repo (overwriting the repo's files).
 sudo stow --target=/ --dir . root-config
 ```
 
-Or more conveniently, I have these aliases set in `.zshrc`:
+Or more conveniently, `.zshrc` defines a `syncdotfiles` helper (which also skips `second-brain` on `fuse.rclone` mounts and runs `~/Scripts/detect_env.sh`; pass `--adopt` explicitly if needed):
 
 ```sh
-# This also runs a detection script to link machine-specific local overrides.
-alias syncdotfiles="stow --target=$HOME --adopt --dir . home-config && ~/.config/i3/detect_env.sh"
+syncdotfiles
 ```
 
 ### Hardware Setups
