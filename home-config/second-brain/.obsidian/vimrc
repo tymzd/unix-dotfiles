@@ -21,6 +21,12 @@ vmap <C-x> d
 nmap <C-v> p
 " Quick yank to system clipboard.
 vmap Y y
+" Visual-mode p/P paste over the selection without overwriting the unnamed
+" register / system clipboard (mirrors VSCodeVim's visual p/P -> gr).
+" Note: if the selection reaches end-of-line, P pastes one char before the
+" trailing character (standard Vim `"_dP` quirk).
+vnoremap p "_dP
+vnoremap P "_dP
 
 " ╔══════════════════════════════════════════════════════════════════════════╗
 " ║ 2. MOVEMENT                                                              ║
@@ -30,6 +36,10 @@ nmap j gj
 nmap k gk
 vmap j gj
 vmap k gk
+" H / L: jump to first non-blank char / end of line (normal, visual, operator),
+" matching ~/.vimrc, Neovim, and VSCodeVim.
+noremap H ^
+noremap L $
 
 " ╔══════════════════════════════════════════════════════════════════════════╗
 " ║ 3. "LSP-LIKE" NAVIGATION (links are the definitions/references of notes) ║
@@ -56,6 +66,9 @@ exmap tabnext obcommand workspace:next-tab
 exmap tabprev obcommand workspace:previous-tab
 nmap gt :tabnext<CR>
 nmap gT :tabprev<CR>
+" :vsp / :sp: split right / split down, like Vim.
+exmap vsp obcommand workspace:split-vertical
+exmap sp obcommand workspace:split-horizontal
 
 " Vim fold keys, backed by Obsidian's heading/list folding.
 exmap togglefold obcommand editor:toggle-fold

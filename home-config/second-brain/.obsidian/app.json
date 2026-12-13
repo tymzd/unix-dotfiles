@@ -4,6 +4,7 @@
   "readableLineLength": true,
   "foldHeading": true,
   "foldIndent": true,
+  "showIndentGuide": false,
   "autoPairBrackets": true,
   "autoPairMarkdown": true,
   "smartIndentList": true,

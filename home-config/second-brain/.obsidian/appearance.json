@@ -1,8 +1,7 @@
 {
-  "theme": "moonstone",
+  "theme": "obsidian",
   "showRibbon": false,
   "enabledCssSnippets": [
     "vscode-vim"
-  ],
-  "cssTheme": "AnuPpuccin"
+  ]
 }

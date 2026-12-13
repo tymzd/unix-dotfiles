@@ -34,10 +34,11 @@ home-config/.config/pavucontrol.ini
 home-config/.config/obsidian/
 .vim/
 
-# Obsidian vault (~/second-brain) per-device UI state
+# Obsidian vault (~/second-brain) per-device / per-vault state
 home-config/second-brain/.obsidian/workspace*.json
 home-config/second-brain/.obsidian/graph.json
 home-config/second-brain/.obsidian/types.json
+home-config/second-brain/.obsidian/daily-notes.json
 
 # Built VS Code extension packages
 *.vsix
