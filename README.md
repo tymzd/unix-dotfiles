@@ -39,7 +39,7 @@ cd home-config && stow .
 sudo stow --target=/ --dir . root-config
 ```
 
-Or more conveniently, `.zshrc` defines a `syncdotfiles` helper (which also skips `second-brain` on `fuse.rclone` mounts and runs `~/Scripts/detect_env.sh`; pass `--adopt` explicitly if needed):
+Or more conveniently, `.zshrc` defines a `syncdotfiles` helper (which skips stowing `second-brain` on `fuse.rclone` mounts and instead copies tracked `.obsidian/` configs directly, then runs `~/Scripts/detect_env.sh`; pass `--adopt` explicitly if needed):
 
 ```sh
 syncdotfiles

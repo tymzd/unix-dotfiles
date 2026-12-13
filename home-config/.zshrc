@@ -371,13 +371,32 @@ alias fix='eval $(ssh-agent -s)'
 #  any previously defined alias.)
 (( $+aliases[syncdotfiles] )) && unalias syncdotfiles
 function syncdotfiles {
-    local stow_args=(--target="$HOME" --dir ~/unix-dotfiles)
+    local repo="$HOME/unix-dotfiles"
+    local stow_args=(--target="$HOME" --dir "$repo")
+    local sync_obsidian_rclone=0
     # Rclone FUSE mounts (e.g. Google Drive) don't support symlinks; skip
-    # stowing second-brain there so stow doesn't fail with Input/output error.
+    # stowing second-brain there and instead copy tracked .obsidian/ configs
+    # directly so they sync across devices via Drive without touching per-device
+    # state (workspace*.json, graph.json, types.json, daily-notes.json).
     if [[ "$(findmnt -no FSTYPE --target "$HOME/second-brain" 2>/dev/null)" == fuse.rclone ]]; then
         stow_args+=(--ignore='^second-brain$')
+        sync_obsidian_rclone=1
     fi
-    stow "${stow_args[@]}" "$@" home-config && ~/Scripts/detect_env.sh
+    stow "${stow_args[@]}" "$@" home-config || return
+    if (( sync_obsidian_rclone )); then
+        local prefix="home-config/second-brain/.obsidian/"
+        local rel src dst
+        while IFS= read -r -d '' rel; do
+            src="$repo/$rel"
+            [[ -f "$src" ]] || continue
+            dst="$HOME/second-brain/.obsidian/${rel#$prefix}"
+            mkdir -p "${dst:h}"
+            if ! cmp -s "$src" "$dst" 2>/dev/null; then
+                cp "$src" "$dst"
+            fi
+        done < <(git -C "$repo" ls-files -z "$prefix")
+    fi
+    ~/Scripts/detect_env.sh
 }
 
 # ╭─ Git
