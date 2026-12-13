@@ -5,6 +5,9 @@
   "workbench.colorTheme": "Default High Contrast",
   "workbench.preferredLightColorTheme": "Visual Studio 2019 Light",
   "workbench.preferredDarkColorTheme": "Default High Contrast",
+  "settingsSync.ignoredSettings": [
+    "workbench.colorTheme"
+  ],
   "workbench.iconTheme": "material-icon-theme",
   "workbench.colorCustomizations": {
     "editor.lineHighlightBackground": "#1073cf10",
