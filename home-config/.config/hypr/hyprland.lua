@@ -127,6 +127,11 @@ hl.config({
         disable_hyprland_logo   = true,
     },
 
+    render = {
+        cm_auto_hdr       = 0,
+        send_content_type = false,
+    },
+
     input = {
         kb_layout  = "us",
         kb_variant = "",
