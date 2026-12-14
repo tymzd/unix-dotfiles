@@ -364,7 +364,6 @@ alias vi='nvim'
 alias zshconf='$EDITOR ~/.zshrc'
 alias vimconf='$EDITOR ~/.config/nvim/init.lua'
 alias nvimconf='$EDITOR ~/.config/nvim/init.lua'
-alias fix='eval $(ssh-agent -s)'
 
 # ╭─ System Management
 # (`function syncdotfiles` + `unalias` so re-sourcing an existing shell replaces
