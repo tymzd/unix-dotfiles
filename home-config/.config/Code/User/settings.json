@@ -105,11 +105,7 @@
   "terminal.integrated.tabs.enabled": false,
   "terminal.integrated.enableMultiLinePasteWarning": false,
   "terminal.integrated.persistentSessionReviveProcess": "never",
-  "terminal.integrated.suggest.quickSuggestions": {
-    "commands": "on",
-    "arguments": "off",
-    "unknown": "off"
-  },
+  "terminal.integrated.suggest.enabled": false,
 
   /* ---------------------------------------------------------------------- */
   /*                              Vim & Input                               */
